@@ -48,6 +48,9 @@ app.use(cors({
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
+  // El Excel del reporte trae su nombre en Content-Disposition; sin esto, en
+  // local (otro origen) el navegador no deja leerlo.
+  exposedHeaders: ['Content-Disposition'],
 }));
 
 /** COOKIE PARSER */

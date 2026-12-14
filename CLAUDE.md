@@ -42,7 +42,7 @@ Qué sigue y en qué orden: [`Docs/ROADMAP.md`](Docs/ROADMAP.md).
 | Allocator (`services/allocation.service.js`) | ✅ Implementado (de `DATABASE.md` §7.3) + overrides manuales |
 | Capa `Backend/models/` | ✅ Toda query vive acá; ningún controller ni service importa `prisma` |
 | Despliegue (`deploy/`, `.github/workflows/ci-cd.yml`) | ✅ En producción — ver `Docs/DEPLOY.md` |
-| Admin (SPA) | 🟡 Esenciales: semestres, padrón, catálogo, oferta/grupos, dashboard, bitácora, envíos en vivo, asignaciones. Pendientes: CSV, reportes, usuarios |
+| Admin (SPA) | 🟡 Esenciales: semestres, padrón, catálogo, oferta/grupos, dashboard, bitácora, envíos en vivo, asignaciones, reporte de listas (vista tipo hoja + Excel). Pendientes: CSV, usuarios |
 
 ---
 

@@ -168,6 +168,76 @@ export interface SubmissionRow {
   assignment: SubmissionAssignmentView | null;
 }
 
+// ── Reporte de listas ──────────────────────────────────────────────────────
+
+export interface ReportStudentBase {
+  studentId: number;
+  code: string;
+  fullName: string | null;
+  email: string | null;
+  /** Grupo de origen del padrón, compacto: `2° B`. */
+  schoolGroup: string | null;
+}
+
+export interface ReportGroupStudent extends ReportStudentBase {
+  submissionId: number;
+  submittedAt: string;
+  assignmentId: number;
+  /** `null` ⇒ colocado a mano fuera de sus preferencias. */
+  assignedRank: number | null;
+  isManualOverride: boolean;
+  notes: string | null;
+  preferences: SubmissionPreferenceView[];
+}
+
+export interface ReportSheet {
+  groupId: number;
+  semesterSubjectId: number;
+  subjectCode: string;
+  subjectName: string;
+  label: string;
+  capacity: number;
+  assignedCount: number;
+  isActive: boolean;
+  students: ReportGroupStudent[];
+}
+
+export interface ReportUnplaced extends ReportStudentBase {
+  submissionId: number;
+  submittedAt: string;
+  status: SubmissionStatus;
+  preferences: SubmissionPreferenceView[];
+}
+
+export interface Report {
+  semester: {
+    id: number;
+    code: string;
+    label: string;
+    shift: Shift;
+    ranksRequired: number;
+    campusName: string;
+  };
+  totals: {
+    capacity: number;
+    assigned: number;
+    freeSeats: number;
+    submissions: number;
+    unplaced: number;
+    pending: number;
+    noSubmission: number;
+  };
+  sheets: ReportSheet[];
+  leftovers: { unplaced: ReportUnplaced[]; noSubmission: ReportStudentBase[] };
+}
+
+export interface AssignmentBody {
+  groupId: number;
+  notes: string;
+  /** Si el grupo está lleno, sube su cupo en +1 (queda en la bitácora). */
+  allowOverflow?: boolean;
+}
+
 export interface SubjectRow {
   id: number;
   code: string;
@@ -404,6 +474,26 @@ export const endpoints = {
   semester_allocate: (id: number) =>
     request<{ placed: number; unplaced: number }>(api.post(`${ADMIN}/semesters/${id}/allocate`, {})),
 
+  // Reporte de listas
+  semester_report: (id: number) => request<Report>(api.get(`${ADMIN}/semesters/${id}/report`)),
+  /** El Excel viene como archivo, no como envelope: se pide como blob. */
+  semester_report_xlsx: async (id: number) => {
+    try {
+      const res = await api.get<Blob>(`${ADMIN}/semesters/${id}/report.xlsx`, {
+        responseType: 'blob',
+        timeout: 60_000,
+      });
+      const disposition = String(res.headers['content-disposition'] ?? '');
+      const match = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+      return { blob: res.data, filename: match ? decodeURIComponent(match[1]) : 'Listas TAEV.xlsx' };
+    } catch (err) {
+      const axErr = err as ApiError;
+      axErr.API_message = 'REPORT_DOWNLOAD_FAILED';
+      axErr.API_status = axErr.response?.status ?? null;
+      throw axErr;
+    }
+  },
+
   // Padrón
   students_list: (semesterId: number, params: ListQuery) =>
     request<Paginated<StudentRow>>(api.get(`${ADMIN}/semesters/${semesterId}/students`, { params })),
@@ -428,12 +518,12 @@ export const endpoints = {
 
   // Asignaciones — mismo advisory lock que el allocator; el cupo lo arbitra la BD.
   /** Mueve a un alumno YA asignado a otro grupo del mismo semestre. */
-  assignment_move: (assignmentId: number, body: { groupId: number; notes: string }) =>
+  assignment_move: (assignmentId: number, body: AssignmentBody) =>
     request<AssignmentMutationResult>(api.patch(`${ADMIN}/assignments/${assignmentId}`, body)),
   /** Coloca a mano a un alumno que no tiene grupo (típicamente `unplaced`). */
   assignment_place: (
     semesterId: number,
-    body: { submissionId: number; groupId: number; notes: string },
+    body: AssignmentBody & { submissionId: number },
   ) =>
     request<AssignmentMutationResult>(
       api.post(`${ADMIN}/semesters/${semesterId}/assignments`, body),
@@ -511,6 +601,7 @@ const MESSAGES: Record<string, string> = {
   GROUP_LABEL_TAKEN: 'Ya existe un grupo con esa etiqueta en la asignatura.',
   GROUP_NOT_FOUND: 'El grupo no existe.',
   GROUP_FULL: 'El grupo ya está lleno.',
+  REPORT_DOWNLOAD_FAILED: 'No se pudo generar el Excel. Intentá de nuevo.',
   GROUP_INACTIVE: 'El grupo o su asignatura están inactivos.',
   GROUP_OTHER_SEMESTER: 'Ese grupo pertenece a otro semestre.',
   SUBMISSION_NOT_FOUND: 'No se encontró el envío de ese alumno.',

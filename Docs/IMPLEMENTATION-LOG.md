@@ -1024,3 +1024,35 @@ semestre seleccionado.
   portal probado en contenedor: `/`, `/matutino`, `/vespertino` 200;
   `/matutino/` 301 relativo.
 - **Sin prueba de navegador.**
+
+---
+
+## Reporte de listas (2026-12-14)
+
+Módulo **Reporte** del panel (`/reportes`): las listas de cada grupo como un
+libro de Excel, y la descarga de ese mismo libro.
+
+**API**
+- `GET /api/admin/semesters/:id/report` — foto completa del semestre (no
+  paginada): `{ semester, totals, sheets[], leftovers: { unplaced[], noSubmission[] } }`.
+  Cada `sheet` es un grupo con sus alumnos en orden alfabético.
+- `GET /api/admin/semesters/:id/report.xlsx` — un solo libro: «Resumen» →
+  una hoja por grupo (lista de asistencia con 16 casillas, encabezado de
+  asignatura/grupo/cupo, impresión carta horizontal) → «Sin grupo» al final
+  (sin cupo, pendientes y los que no enviaron, con sus preferencias).
+- `PATCH /assignments/:id` y `POST /semesters/:id/assignments` aceptan
+  `allowOverflow: true`: si el grupo destino está lleno, su cupo sube a
+  `assignedCount + 1` en la misma transacción (el CHECK sigue intacto) y se
+  audita como `group.capacity_raised`. Es lo que permite colocar alumnos cuando
+  ya no queda lugar en ningún grupo.
+
+**Capas**: `models/report.model.js` (3 queries) → `services/report.service.js`
+(forma + autorización por campus) → `utils/reportWorkbook.js` (exceljs, puro,
+con `utils/reportWorkbook.test.js`). Nueva dependencia: `exceljs`.
+
+**Admin**: `pages/ReportPage.tsx` + `components/sections/report/` (cuadrícula
+con letras de columna y numeración de filas; pestañas abajo con el color de la
+asignatura, el mismo que en el Excel) + `components/forms/MoveStudentModal.tsx`
+(preferencias del alumno primero, grupos llenos con opción de ampliar cupo,
+motivo obligatorio con atajos). Mover = botón o arrastrar la fila a la pestaña
+de otro grupo.

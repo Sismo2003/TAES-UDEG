@@ -39,6 +39,33 @@ function assertTargetUsable(target, semesterId, { skipCapacity = false } = {}) {
  * excepción, y es lo único que explica una asignación fuera de preferencia
  * cuando alguien audite la bitácora seis meses después.
  */
+/**
+ * Cuando no queda lugar en ningún lado (más alumnos que cupos, o todas sus
+ * preferencias llenas), el coordinador puede colocar igual con `allowOverflow`:
+ * el cupo del grupo destino sube a `assignedCount + 1` DENTRO de la misma
+ * transacción, así que el CHECK `assigned_count <= capacity` sigue intacto y
+ * la ampliación queda en la bitácora como su propio evento.
+ */
+async function ensureSeat(target, { allowOverflow, user, ip }, tx) {
+  if (target.assignedCount < target.capacity) return null;
+  if (!allowOverflow) throw apiError(409, 'GROUP_FULL');
+
+  const capacity = target.assignedCount + 1;
+  await groupModel.updateById(target.id, { capacity }, tx);
+  await auditModel.write(
+    {
+      userId: user.id,
+      action: 'group.capacity_raised',
+      entityType: 'subject_group',
+      entityId: target.id,
+      payload: { from: target.capacity, to: capacity, reason: 'manual_overflow' },
+      ip,
+    },
+    tx,
+  );
+  return capacity;
+}
+
 function assertNote(notes) {
   const text = typeof notes === 'string' ? notes.trim() : '';
   if (text.length === 0) throw apiError(400, 'NOTE_REQUIRED');
@@ -128,7 +155,7 @@ export async function runAllocation(user, semesterId, ip) {
  * lock que el allocator para no reabrir la puerta al sobrecupo. Si el alumno
  * estaba `unplaced`, su estado pasa a `allocated` en la misma transacción.
  */
-export async function overrideAssignment(user, assignmentId, targetGroupId, notes, ip) {
+export async function overrideAssignment(user, assignmentId, targetGroupId, notes, ip, { allowOverflow = false } = {}) {
   const note = assertNote(notes);
 
   return transaction(async (tx) => {
@@ -140,9 +167,9 @@ export async function overrideAssignment(user, assignmentId, targetGroupId, note
     await groupModel.acquireAllocationLock(tx, submission.semesterId);
 
     const target = await groupModel.findTarget(targetGroupId, tx);
-    assertTargetUsable(target, submission.semesterId, {
-      skipCapacity: target?.id === assignment.groupId,
-    });
+    const sameGroup = target?.id === assignment.groupId;
+    assertTargetUsable(target, submission.semesterId, { skipCapacity: sameGroup || allowOverflow });
+    const raisedTo = sameGroup ? null : await ensureSeat(target, { allowOverflow, user, ip }, tx);
 
     const matchingPref = submission.preferences.find(
       (p) => p.semesterSubjectId === target.semesterSubjectId,
@@ -175,7 +202,7 @@ export async function overrideAssignment(user, assignmentId, targetGroupId, note
         action: 'assignment.override',
         entityType: 'group_assignment',
         entityId: assignment.id,
-        payload: { fromGroup: assignment.groupId, toGroup: target.id },
+        payload: { fromGroup: assignment.groupId, toGroup: target.id, capacityRaisedTo: raisedTo },
         ip,
       },
       tx,
@@ -190,7 +217,7 @@ export async function overrideAssignment(user, assignmentId, targetGroupId, note
  * Extiende la superficie documentada: `PATCH /assignments/:id` sólo mueve una
  * asignación existente.
  */
-export async function placeSubmission(user, submissionId, targetGroupId, notes, ip) {
+export async function placeSubmission(user, submissionId, targetGroupId, notes, ip, { allowOverflow = false } = {}) {
   const note = assertNote(notes);
 
   return transaction(async (tx) => {
@@ -201,7 +228,8 @@ export async function placeSubmission(user, submissionId, targetGroupId, notes, 
     await groupModel.acquireAllocationLock(tx, submission.semesterId);
 
     const target = await groupModel.findTarget(targetGroupId, tx);
-    assertTargetUsable(target, submission.semesterId);
+    assertTargetUsable(target, submission.semesterId, { skipCapacity: allowOverflow });
+    const raisedTo = await ensureSeat(target, { allowOverflow, user, ip }, tx);
 
     const matchingPref = submission.preferences.find(
       (p) => p.semesterSubjectId === target.semesterSubjectId,
@@ -229,7 +257,7 @@ export async function placeSubmission(user, submissionId, targetGroupId, notes, 
         action: 'assignment.override',
         entityType: 'group_assignment',
         entityId: created.id,
-        payload: { placed: submission.id, toGroup: target.id, manual: true },
+        payload: { placed: submission.id, toGroup: target.id, manual: true, capacityRaisedTo: raisedTo },
         ip,
       },
       tx,

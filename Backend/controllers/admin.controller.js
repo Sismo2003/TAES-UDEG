@@ -14,6 +14,7 @@
 import * as admin from '../services/admin.service.js';
 import * as allocation from '../services/allocation.service.js';
 import { semesterStatistics } from '../services/statistics.service.js';
+import { semesterReport, semesterReportWorkbook } from '../services/report.service.js';
 import { isExposable } from '../utils/apiError.js';
 import {
   parseEnum,
@@ -127,6 +128,30 @@ export const statistics = async (req, res) => {
     return res.status(200).json({ data });
   } catch (err) {
     return fail(res, err, 'statistics');
+  }
+};
+
+// ── Reporte de listas ───────────────────────────────────────────────────────
+
+export const report = async (req, res) => {
+  try {
+    const data = await semesterReport(req.user, parseId(req.params.id));
+    return res.status(200).json({ data });
+  } catch (err) {
+    return fail(res, err, 'report');
+  }
+};
+
+/** El Excel no usa el envelope: es un archivo. Los errores sí vuelven como JSON. */
+export const reportXlsx = async (req, res) => {
+  try {
+    const { filename, buffer } = await semesterReportWorkbook(req.user, parseId(req.params.id));
+    res.attachment(filename);
+    res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).send(buffer);
+  } catch (err) {
+    return fail(res, err, 'reportXlsx');
   }
 };
 
@@ -324,6 +349,7 @@ export const overrideAssignment = async (req, res) => {
   try {
     const data = await allocation.overrideAssignment(
       req.user, req.params.id, req.body?.groupId, req.body?.notes, ip(req),
+      { allowOverflow: req.body?.allowOverflow === true },
     );
     return res.status(200).json({ data, message: 'ASSIGNMENT_MOVED' });
   } catch (err) {
@@ -335,6 +361,7 @@ export const placeSubmission = async (req, res) => {
   try {
     const data = await allocation.placeSubmission(
       req.user, req.body?.submissionId, req.body?.groupId, req.body?.notes, ip(req),
+      { allowOverflow: req.body?.allowOverflow === true },
     );
     return res.status(201).json({ data, message: 'SUBMISSION_PLACED' });
   } catch (err) {

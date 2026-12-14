@@ -46,6 +46,11 @@ html, body {
   scrollbar-width: thin;
 }
 
+/* Reporte: celdas de hoja de cálculo, una línea por fila. */
+.sheet-cell {
+  white-space: nowrap;
+}
+
 /* Estadísticas: "no han enviado" se distingue por trama, no sólo por tono. */
 .chart-hatch {
   background-image: repeating-linear-gradient(

@@ -1,6 +1,5 @@
 import { NavLink } from 'react-router-dom';
 import {
-  BarChart3,
   BookOpen,
   CalendarRange,
   ChartColumnBig,
@@ -12,6 +11,7 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  Sheet,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -49,7 +49,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
     items: [
       { to: '/envios', label: 'Envíos', icon: Inbox },
       { to: '/asignaciones', label: 'Asignaciones', icon: ClipboardCheck },
-      { to: '/reportes', label: 'Reportes', icon: BarChart3, disabled: true },
+      { to: '/reportes', label: 'Reporte', icon: Sheet },
       { to: '/bitacora', label: 'Bitácora', icon: ScrollText },
     ],
   },

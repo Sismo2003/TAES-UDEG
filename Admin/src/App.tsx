@@ -10,6 +10,7 @@ import { OfferingsPage } from './pages/OfferingsPage';
 import { SubmissionsPage } from './pages/SubmissionsPage';
 import { AssignmentsPage } from './pages/AssignmentsPage';
 import { AuditPage } from './pages/AuditPage';
+import { ReportPage } from './pages/ReportPage';
 import { StatisticsPage } from './pages/StatisticsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -55,6 +56,7 @@ export default function App() {
               <Route path="/oferta" element={<OfferingsPage />} />
               <Route path="/envios" element={<SubmissionsPage />} />
               <Route path="/asignaciones" element={<AssignmentsPage />} />
+              <Route path="/reportes" element={<ReportPage />} />
               <Route path="/bitacora" element={<AuditPage />} />
               <Route path="/ajustes" element={<SettingsPage />} />
               <Route path="*" element={<NotFoundPage />} />
